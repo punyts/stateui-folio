@@ -97,6 +97,8 @@ export interface FolioDocument {
     differentFirst?: boolean;
     /** A word laid faint and diagonal behind every page's text, such as DRAFT */
     watermark?: string;
+    /** The body text size in points, 8 to 16 (11 when left out); headings, captions and the running header and footer scale with it */
+    points?: number;
     /** The first family of each is used */
     fonts?: { body?: string; heading?: string };
     /** Colours as six hex digits, with or without `#` */

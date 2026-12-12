@@ -228,6 +228,9 @@ function styles(document: FolioDocument): string {
     const text = hex(document.colors?.text, '1F1F1F');
     const accent = hex(document.colors?.accent, '2F5496');
     const muted = hex(document.colors?.muted, '595959');
+    const points = typeof document.points === 'number' && Number.isFinite(document.points) ? Math.min(16, Math.max(8, document.points)) : 11;
+    /** Half-points of a size given for 11-point body text, scaled to the document's body size */
+    const sz = (at11: number): number => Math.round((at11 * points) / 11);
     const fonts = (family: string): string => `<w:rFonts w:ascii="${escapeXml(family)}" w:hAnsi="${escapeXml(family)}" w:eastAsia="${escapeXml(family)}" w:cs="${escapeXml(family)}"/>`;
     const style = (id: string, name: string, ppr: string, rpr: string, extra = ''): string =>
         `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>${extra}<w:qFormat/><w:pPr>${ppr}</w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;
@@ -236,18 +239,18 @@ function styles(document: FolioDocument): string {
     const toc = (level: 1 | 2 | 3): string => style(`TOC${level}`, `toc ${level}`, `<w:spacing w:after="60"/><w:ind w:left="${(level - 1) * 240}"/>`, '');
     return (
         `${XML_HEAD}<w:styles ${namespaces('w')}>` +
-        `<w:docDefaults><w:rPrDefault><w:rPr>${fonts(body)}<w:color w:val="${text}"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault>` +
+        `<w:docDefaults><w:rPrDefault><w:rPr>${fonts(body)}<w:color w:val="${text}"/><w:sz w:val="${sz(22)}"/><w:szCs w:val="${sz(22)}"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault>` +
         '<w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
         '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
-        style('Title', 'Title', '<w:spacing w:after="240"/>', `${fonts(heading)}<w:b/><w:color w:val="${accent}"/><w:sz w:val="56"/><w:szCs w:val="56"/>`) +
-        style('Subtitle', 'Subtitle', '<w:spacing w:after="240"/>', `<w:color w:val="${muted}"/><w:sz w:val="28"/><w:szCs w:val="28"/>`) +
-        headingStyle(1, 32, accent) +
-        headingStyle(2, 26, text) +
-        headingStyle(3, 24, text) +
+        style('Title', 'Title', '<w:spacing w:after="240"/>', `${fonts(heading)}<w:b/><w:color w:val="${accent}"/><w:sz w:val="${sz(56)}"/><w:szCs w:val="${sz(56)}"/>`) +
+        style('Subtitle', 'Subtitle', '<w:spacing w:after="240"/>', `<w:color w:val="${muted}"/><w:sz w:val="${sz(28)}"/><w:szCs w:val="${sz(28)}"/>`) +
+        headingStyle(1, sz(32), accent) +
+        headingStyle(2, sz(26), text) +
+        headingStyle(3, sz(24), text) +
         style('Quote', 'Quote', '<w:ind w:left="720" w:right="720"/>', `<w:i/><w:color w:val="${muted}"/>`) +
-        style('Caption', 'caption', '<w:spacing w:before="60" w:after="200"/><w:jc w:val="center"/>', `<w:i/><w:color w:val="${muted}"/><w:sz w:val="18"/><w:szCs w:val="18"/>`) +
-        style('Header', 'header', '<w:spacing w:after="0"/>', `<w:color w:val="${muted}"/><w:sz w:val="18"/><w:szCs w:val="18"/>`) +
-        style('Footer', 'footer', '<w:spacing w:after="0"/>', `<w:color w:val="${muted}"/><w:sz w:val="18"/><w:szCs w:val="18"/>`) +
+        style('Caption', 'caption', '<w:spacing w:before="60" w:after="200"/><w:jc w:val="center"/>', `<w:i/><w:color w:val="${muted}"/><w:sz w:val="${sz(18)}"/><w:szCs w:val="${sz(18)}"/>`) +
+        style('Header', 'header', '<w:spacing w:after="0"/>', `<w:color w:val="${muted}"/><w:sz w:val="${sz(18)}"/><w:szCs w:val="${sz(18)}"/>`) +
+        style('Footer', 'footer', '<w:spacing w:after="0"/>', `<w:color w:val="${muted}"/><w:sz w:val="${sz(18)}"/><w:szCs w:val="${sz(18)}"/>`) +
         toc(1) +
         toc(2) +
         toc(3) +

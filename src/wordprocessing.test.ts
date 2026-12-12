@@ -56,6 +56,19 @@ describe('writeWordprocessing', () => {
         expect(files.get('docProps/core.xml')).toContain('<dc:title>Primer</dc:title>');
     });
 
+    it('should scale the text sizes of every style to the body size of the document', () => {
+        // Arrange
+        const document: FolioDocument = { ...BASE, points: 12 };
+
+        // Act
+        const styles = parts(document).get('word/styles.xml') ?? '';
+
+        // Assert
+        expect(styles).toContain('<w:sz w:val="24"/>');
+        expect(styles).toContain('<w:sz w:val="61"/>');
+        expect(parts({ ...BASE, points: 40 }).get('word/styles.xml')).toContain('<w:sz w:val="32"/><w:szCs w:val="32"/><w:lang');
+    });
+
     it('should write headings, paragraphs, a table with a header row and captions as SEQ fields, escaping every text', () => {
         // Arrange
         const document: FolioDocument = {
