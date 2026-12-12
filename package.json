@@ -1,0 +1,38 @@
+{
+    "name": "@punyts/stateui-folio",
+    "version": "0.1.0",
+    "publishConfig": {
+        "access": "public"
+    },
+    "type": "module",
+    "description": "Writes a document as an ECMA-376 WordprocessingML package: pages, styles, headers and footers, a watermark, tables and pictures with their wrap",
+    "main": "dist/index.js",
+    "module": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "clean": "node -e \"const fs=require('fs');for(const f of ['dist','.build-stamp',...fs.readdirSync('.').filter((n)=>n.endsWith('.tsbuildinfo'))])fs.rmSync(f,{recursive:true,force:true})\"",
+        "typecheck": "tsc -p tsconfig.build.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+        "build": "tsc -b tsconfig.build.json",
+        "test": "npm run test:run",
+        "test:run": "vitest run",
+        "test:watch": "vitest --watch",
+        "build:watch": "tsc -b tsconfig.build.json -w",
+        "dev": "npm run build:watch"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "Apache-2.0",
+    "devDependencies": {
+        "typescript": "^5.9.3",
+        "vitest": "^4.1.10"
+    }
+}
