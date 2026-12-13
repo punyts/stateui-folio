@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **A sheet style's border is four sides.** Breaking: `border` is replaced by `borderTop`, `borderRight`,
+  `borderBottom` and `borderLeft` (`thin`, or `thick` written as a medium line). Test: `src/spreadsheet.test.ts`.
 - **The library writes ECMA-376 SpreadsheetML.** `writeSpreadsheet` turns a `FolioSheet` (cells with values,
   formulas, errors and styles, column widths, row heights, frozen panes and a body font) into the bytes of a workbook
   Excel and LibreOffice open, each distinct style written once. The sheet's export to a workbook uses it. Test:

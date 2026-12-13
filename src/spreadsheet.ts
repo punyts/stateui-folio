@@ -17,7 +17,11 @@ export interface FolioSheetStyle {
     fill?: string;
     /** A number format code, such as `#,##0.00` or `yyyy-mm-dd` */
     numberFormat?: string;
-    border?: 'box' | 'top' | 'bottom';
+    /** Each side's line: thin, or thick (a medium line in the workbook) */
+    borderTop?: 'thin' | 'thick';
+    borderRight?: 'thin' | 'thick';
+    borderBottom?: 'thin' | 'thick';
+    borderLeft?: 'thin' | 'thick';
 }
 
 /** One cell by its zero-based column and row: its value, the formula that gives it, and its style */
@@ -102,15 +106,16 @@ class Styles {
             `<name val="${this.fontName}"/></font>`;
         const fillColor = argb(style.fill);
         const fill = fillColor === undefined ? 0 : Styles.index(this.fills, `<fill><patternFill patternType="solid"><fgColor rgb="${fillColor}"/><bgColor indexed="64"/></patternFill></fill>`);
-        const line = (side: string, width: string): string => `<${side} style="${width}"><color auto="1"/></${side}>`;
+        const line = (side: string, weight: 'thin' | 'thick' | undefined): string =>
+            weight === undefined ? `<${side}/>` : `<${side} style="${weight === 'thick' ? 'medium' : 'thin'}"><color auto="1"/></${side}>`;
+        const drawn = style.borderTop ?? style.borderRight ?? style.borderBottom ?? style.borderLeft;
         const border =
-            style.border === 'box'
-                ? Styles.index(this.borders, `<border>${line('left', 'thin')}${line('right', 'thin')}${line('top', 'thin')}${line('bottom', 'thin')}<diagonal/></border>`)
-                : style.border === 'top'
-                  ? Styles.index(this.borders, `<border><left/><right/>${line('top', 'medium')}<bottom/><diagonal/></border>`)
-                  : style.border === 'bottom'
-                    ? Styles.index(this.borders, `<border><left/><right/><top/>${line('bottom', 'medium')}<diagonal/></border>`)
-                    : 0;
+            drawn === undefined
+                ? 0
+                : Styles.index(
+                      this.borders,
+                      `<border>${line('left', style.borderLeft)}${line('right', style.borderRight)}${line('top', style.borderTop)}${line('bottom', style.borderBottom)}<diagonal/></border>`
+                  );
         const format = style.numberFormat === undefined ? 0 : 164 + Styles.index(this.formats, style.numberFormat);
         const horizontal = style.align === undefined ? '' : ` horizontal="${{ start: 'left', center: 'center', end: 'right' }[style.align]}"`;
         const vertical = style.valign === undefined ? '' : ` vertical="${{ top: 'top', middle: 'center', bottom: 'bottom' }[style.valign]}"`;

@@ -48,7 +48,7 @@ const bytes: Uint8Array = writeWordprocessing({
 (`{ rows, columns }`) and the body `font`. A value is a number, text or boolean; a formula is written as a
 spreadsheet program writes it, without the `=`, and the workbook asks for a full recalculation when it opens. A style
 (`FolioSheetStyle`) takes bold, italic, underline, strike, wrap, `align`, `valign`, `size` in points, `color` and
-`fill` as hex, a `numberFormat` code and a `border` (`box`, `top`, `bottom`); each distinct font, fill, border,
+`fill` as hex, a `numberFormat` code and `borderTop`, `borderRight`, `borderBottom` and `borderLeft` (`thin`, or `thick` written as a medium line); each distinct font, fill, border,
 number format and cell format is written once. Texts are inline strings, escaped.
 
 ```ts

@@ -37,7 +37,7 @@ describe('writeSpreadsheet', () => {
         expect(worksheet).toContain('<c r="AB3" t="str">');
     });
 
-    it('should write each distinct style once, with widths, heights and frozen panes', () => {
+    it('should write each distinct style once, each border side by its weight, with widths, heights and frozen panes', () => {
         // Arrange
         const bold = { bold: true, fill: '#ffeeaa', numberFormat: '#,##0.00', align: 'end' as const };
         const sheet = {
@@ -45,7 +45,7 @@ describe('writeSpreadsheet', () => {
             cells: [
                 { column: 0, row: 0, value: 1, style: bold },
                 { column: 1, row: 0, value: 2, style: { ...bold } },
-                { column: 2, row: 0, value: 3, style: { italic: true, border: 'box' as const, color: '#c00000' } }
+                { column: 2, row: 0, value: 3, style: { italic: true, borderTop: 'thin' as const, borderBottom: 'thick' as const, color: '#c00000' } }
             ],
             widths: { 0: 140 },
             heights: { 4: 40 },
@@ -62,6 +62,7 @@ describe('writeSpreadsheet', () => {
         expect(styles).toContain('<cellXfs count="3">');
         expect(styles).toContain('<fgColor rgb="FFFFEEAA"/>');
         expect(styles).toContain('<color rgb="FFC00000"/>');
+        expect(styles).toContain('<border><left/><right/><top style="thin"><color auto="1"/></top><bottom style="medium"><color auto="1"/></bottom><diagonal/></border>');
         expect(worksheet).toContain('<c r="A1" s="1"><v>1</v></c><c r="B1" s="1"><v>2</v></c><c r="C1" s="2"><v>3</v></c>');
         expect(worksheet).toContain('<col min="1" max="1" width="20.71" customWidth="1"/>');
         expect(worksheet).toContain('<row r="5" ht="30" customHeight="1"></row>');
