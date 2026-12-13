@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **The library writes ECMA-376 SpreadsheetML.** `writeSpreadsheet` turns a `FolioSheet` (cells with values,
+  formulas, errors and styles, column widths, row heights, frozen panes and a body font) into the bytes of a workbook
+  Excel and LibreOffice open, each distinct style written once. The sheet's export to a workbook uses it. Test:
+  `src/spreadsheet.test.ts`.
 - **A document's body size.** `points` (8 to 16, 11 when left out) scales the body, title, heading, caption, header
   and footer sizes. Test: `src/wordprocessing.test.ts`.
 - **The library writes ECMA-376 WordprocessingML.** `writeWordprocessing` turns a `FolioDocument` (headings,

@@ -5,7 +5,7 @@
         "access": "public"
     },
     "type": "module",
-    "description": "Writes a document as an ECMA-376 WordprocessingML package: pages, styles, headers and footers, a watermark, tables and pictures with their wrap",
+    "description": "Writes a document as an ECMA-376 WordprocessingML package (pages, styles, headers and footers, a watermark, tables and pictures with their wrap) and a sheet as an ECMA-376 SpreadsheetML package",
     "main": "dist/index.js",
     "module": "dist/index.js",
     "types": "dist/index.d.ts",

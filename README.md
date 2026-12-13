@@ -1,7 +1,8 @@
 # @punyts/stateui-folio
 
-Writes a document as an ECMA-376 WordprocessingML package: the open standard Word and LibreOffice read. DOM-free,
-Node-free and without dependencies, so it runs in the browser runtime and on a server alike.
+Writes a document as an ECMA-376 WordprocessingML package and a sheet as an ECMA-376 SpreadsheetML package: the open
+standards Word, Excel and LibreOffice read. DOM-free, Node-free and without dependencies, so it runs in the browser
+runtime and on a server alike.
 
 ```ts
 import { writeWordprocessing } from '@punyts/stateui-folio';
@@ -41,6 +42,30 @@ const bytes: Uint8Array = writeWordprocessing({
 - Texts are escaped (`escapeXml`), never inserted as markup.
 - The zip (`src/zip.ts`) stores its entries uncompressed with a fixed date, so the same document gives the same bytes.
 
+## Workbooks (`src/spreadsheet.ts`)
+`writeSpreadsheet(sheet)` writes a workbook of one sheet: `FolioSheet` has a `name` (cut to a tab name), `cells`
+(`{ column, row, value, error?, formula?, style? }`, zero-based), `widths` and `heights` in pixels, `frozen`
+(`{ rows, columns }`) and the body `font`. A value is a number, text or boolean; a formula is written as a
+spreadsheet program writes it, without the `=`, and the workbook asks for a full recalculation when it opens. A style
+(`FolioSheetStyle`) takes bold, italic, underline, strike, wrap, `align`, `valign`, `size` in points, `color` and
+`fill` as hex, a `numberFormat` code and a `border` (`box`, `top`, `bottom`); each distinct font, fill, border,
+number format and cell format is written once. Texts are inline strings, escaped.
+
+```ts
+import { writeSpreadsheet } from '@punyts/stateui-folio';
+
+const bytes = writeSpreadsheet({
+    name: 'Budget',
+    cells: [
+        { column: 0, row: 0, value: 'Rent', style: { bold: true } },
+        { column: 1, row: 0, value: 1200, style: { numberFormat: '#,##0.00' } },
+        { column: 1, row: 1, value: 1200, formula: 'SUM(B1:B1)' }
+    ],
+    frozen: { rows: 1, columns: 0 }
+});
+```
+
 ## Tests
 `npm test` runs `src/wordprocessing.test.ts`: the zip round trip and its CRC, the parts and the paper, escaping,
-pictures and wraps, the header, footer, watermark and first page, the contents field, and the same bytes twice.
+pictures and wraps, the header, footer, watermark and first page, the contents field, and the same bytes twice; and
+`src/spreadsheet.test.ts`: the workbook's parts, cells, formulas, errors, styles, widths, heights and frozen panes.
