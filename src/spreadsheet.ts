@@ -48,7 +48,11 @@ export interface FolioSheet {
     heights?: Readonly<Record<number, number>>;
     /** Rows above and columns before the scrolling part */
     frozen?: { rows: number; columns: number };
-    /** The body font family */
+}
+
+/** A workbook: its sheets in tab order, at least one, and the body font family every sheet uses */
+export interface FolioWorkbook {
+    sheets: readonly FolioSheet[];
     font?: string;
 }
 
@@ -208,33 +212,45 @@ function tabName(name: string): string {
 }
 
 /**
- * A workbook of one sheet as an ECMA-376 SpreadsheetML package (the bytes of the file): its cells with their values,
- * formulas and styles, column widths, row heights and frozen panes. A spreadsheet program recalculates the formulas
- * when it opens the file; the values written are what it shows until then
+ * A workbook as an ECMA-376 SpreadsheetML package (the bytes of the file): each sheet's cells with their values,
+ * formulas and styles, column widths, row heights and frozen panes, one tab per sheet in order. Two tab names that are
+ * the same once cut get a number. A spreadsheet program recalculates the formulas when it opens the file; the values
+ * written are what it shows until then
  */
-export function writeSpreadsheet(sheet: FolioSheet): Uint8Array {
-    const styles = new Styles(sheet.font);
-    const worksheet = sheetXml(sheet, styles);
-    const name = escapeXml(tabName(sheet.name));
+export function writeSpreadsheet(workbook: FolioWorkbook): Uint8Array {
+    const styles = new Styles(workbook.font);
+    const sheets = workbook.sheets.length > 0 ? workbook.sheets : [{ name: 'Sheet1', cells: [] }];
+    const taken = new Set<string>();
+    const names = sheets.map((sheet) => {
+        const base = tabName(sheet.name);
+        let name = base;
+        for (let number = 2; taken.has(name.toLowerCase()); number++) name = `${base.slice(0, 31 - String(number).length - 1)} ${number}`;
+        taken.add(name.toLowerCase());
+        return name;
+    });
+    const worksheets = sheets.map((sheet) => sheetXml(sheet, styles));
     const files: Record<string, string> = {
         '[Content_Types].xml':
             `${XML_HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
             '<Default Extension="xml" ContentType="application/xml"/>' +
             '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+            worksheets.map((_xml, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
             '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
             '</Types>',
         '_rels/.rels': `${XML_HEAD}<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${DOC_RELS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
         'xl/workbook.xml':
-            `${XML_HEAD}<workbook xmlns="${MAIN}" xmlns:r="${DOC_RELS}">` +
-            `<sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`,
+            `${XML_HEAD}<workbook xmlns="${MAIN}" xmlns:r="${DOC_RELS}"><sheets>` +
+            names.map((name, index) => `<sheet name="${escapeXml(name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join('') +
+            '</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>',
         'xl/_rels/workbook.xml.rels':
             `${XML_HEAD}<Relationships xmlns="${RELS}">` +
-            `<Relationship Id="rId1" Type="${DOC_RELS}/worksheet" Target="worksheets/sheet1.xml"/>` +
-            `<Relationship Id="rId2" Type="${DOC_RELS}/styles" Target="styles.xml"/></Relationships>`,
-        'xl/worksheets/sheet1.xml': worksheet,
-        'xl/styles.xml': styles.xml()
+            worksheets.map((_xml, index) => `<Relationship Id="rId${index + 1}" Type="${DOC_RELS}/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join('') +
+            `<Relationship Id="rId${worksheets.length + 1}" Type="${DOC_RELS}/styles" Target="styles.xml"/></Relationships>`
     };
+    worksheets.forEach((xml, index) => {
+        files[`xl/worksheets/sheet${index + 1}.xml`] = xml;
+    });
+    files['xl/styles.xml'] = styles.xml();
     return zip(Object.entries(files).map(([path, text]) => ({ path, data: utf8(text) })));
 }

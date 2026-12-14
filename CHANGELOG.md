@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **A workbook has several sheets.** Breaking: `writeSpreadsheet` takes a `FolioWorkbook` (`sheets` in tab order and
+  the body `font`) and writes one tab each; a tab name another already has gets a number. Test: `src/spreadsheet.test.ts`
+  "should write one tab per sheet in order …".
 - **A sheet style's border is four sides.** Breaking: `border` is replaced by `borderTop`, `borderRight`,
   `borderBottom` and `borderLeft` (`thin`, or `thick` written as a medium line). Test: `src/spreadsheet.test.ts`.
 - **The library writes ECMA-376 SpreadsheetML.** `writeSpreadsheet` turns a `FolioSheet` (cells with values,

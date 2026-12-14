@@ -43,9 +43,10 @@ const bytes: Uint8Array = writeWordprocessing({
 - The zip (`src/zip.ts`) stores its entries uncompressed with a fixed date, so the same document gives the same bytes.
 
 ## Workbooks (`src/spreadsheet.ts`)
-`writeSpreadsheet(sheet)` writes a workbook of one sheet: `FolioSheet` has a `name` (cut to a tab name), `cells`
+`writeSpreadsheet(workbook)` writes a workbook: `FolioWorkbook` has its `sheets` in tab order and the body `font`.
+Each `FolioSheet` is one tab and has a `name` (cut to a tab name; a name another tab already has gets a number), `cells`
 (`{ column, row, value, error?, formula?, style? }`, zero-based), `widths` and `heights` in pixels, `frozen`
-(`{ rows, columns }`) and the body `font`. A value is a number, text or boolean; a formula is written as a
+(`{ rows, columns }`). A value is a number, text or boolean; a formula is written as a
 spreadsheet program writes it, without the `=`, and the workbook asks for a full recalculation when it opens. A style
 (`FolioSheetStyle`) takes bold, italic, underline, strike, wrap, `align`, `valign`, `size` in points, `color` and
 `fill` as hex, a `numberFormat` code and `borderTop`, `borderRight`, `borderBottom` and `borderLeft` (`thin`, or `thick` written as a medium line); each distinct font, fill, border,
@@ -55,13 +56,18 @@ number format and cell format is written once. Texts are inline strings, escaped
 import { writeSpreadsheet } from '@punyts/stateui-folio';
 
 const bytes = writeSpreadsheet({
-    name: 'Budget',
-    cells: [
-        { column: 0, row: 0, value: 'Rent', style: { bold: true } },
-        { column: 1, row: 0, value: 1200, style: { numberFormat: '#,##0.00' } },
-        { column: 1, row: 1, value: 1200, formula: 'SUM(B1:B1)' }
-    ],
-    frozen: { rows: 1, columns: 0 }
+    sheets: [
+        {
+            name: 'Budget',
+            cells: [
+                { column: 0, row: 0, value: 'Rent', style: { bold: true } },
+                { column: 1, row: 0, value: 1200, style: { numberFormat: '#,##0.00' } },
+                { column: 1, row: 1, value: 1200, formula: 'SUM(B1:B1)' }
+            ],
+            frozen: { rows: 1, columns: 0 }
+        },
+        { name: 'Summary', cells: [{ column: 0, row: 0, value: 1200, formula: 'Budget!B2' }] }
+    ]
 });
 ```
 

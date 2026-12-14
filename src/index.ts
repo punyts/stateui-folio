@@ -20,4 +20,4 @@ export { escapeXml, writeWordprocessing } from './wordprocessing.js';
 export { crc32, unzip, zip } from './zip.js';
 export type { ZipEntry } from './zip.js';
 export { writeSpreadsheet } from './spreadsheet.js';
-export type { FolioSheet, FolioSheetCell, FolioSheetStyle } from './spreadsheet.js';
+export type { FolioSheet, FolioSheetCell, FolioSheetStyle, FolioWorkbook } from './spreadsheet.js';

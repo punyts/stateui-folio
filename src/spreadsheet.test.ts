@@ -23,7 +23,7 @@ describe('writeSpreadsheet', () => {
         };
 
         // Act
-        const files = parts(writeSpreadsheet(sheet));
+        const files = parts(writeSpreadsheet({ sheets: [sheet] }));
         const worksheet = files.get('xl/worksheets/sheet1.xml') ?? '';
 
         // Assert
@@ -53,7 +53,7 @@ describe('writeSpreadsheet', () => {
         };
 
         // Act
-        const files = parts(writeSpreadsheet(sheet));
+        const files = parts(writeSpreadsheet({ sheets: [sheet] }));
         const styles = files.get('xl/styles.xml') ?? '';
         const worksheet = files.get('xl/worksheets/sheet1.xml') ?? '';
 
@@ -67,5 +67,23 @@ describe('writeSpreadsheet', () => {
         expect(worksheet).toContain('<col min="1" max="1" width="20.71" customWidth="1"/>');
         expect(worksheet).toContain('<row r="5" ht="30" customHeight="1"></row>');
         expect(worksheet).toContain('<pane xSplit="2" ySplit="1" topLeftCell="C2" activePane="bottomRight" state="frozen"/>');
+    });
+
+    it('should write one tab per sheet in order, numbering a tab name another already has', () => {
+        // Arrange
+        const sheets = [
+            { name: 'Budget', cells: [{ column: 0, row: 0, value: 1 }] },
+            { name: 'Costs', cells: [{ column: 0, row: 0, value: 2, formula: 'Budget!A1+1' }] },
+            { name: 'budget', cells: [] }
+        ];
+
+        // Act
+        const files = parts(writeSpreadsheet({ sheets }));
+
+        // Assert
+        expect(files.get('xl/workbook.xml')).toContain('<sheets><sheet name="Budget" sheetId="1" r:id="rId1"/><sheet name="Costs" sheetId="2" r:id="rId2"/><sheet name="budget 2" sheetId="3" r:id="rId3"/></sheets>');
+        expect(files.get('xl/_rels/workbook.xml.rels')).toContain('<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>');
+        expect(files.get('xl/worksheets/sheet2.xml')).toContain('<c r="A1"><f>Budget!A1+1</f><v>2</v></c>');
+        expect(files.get('[Content_Types].xml')).toContain('/xl/worksheets/sheet3.xml');
     });
 });
