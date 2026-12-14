@@ -86,4 +86,32 @@ describe('writeSpreadsheet', () => {
         expect(files.get('xl/worksheets/sheet2.xml')).toContain('<c r="A1"><f>Budget!A1+1</f><v>2</v></c>');
         expect(files.get('[Content_Types].xml')).toContain('/xl/worksheets/sheet3.xml');
     });
+    it('should write conditional formats after the cells, with a differential format for each look and in priority order', () => {
+        // Arrange
+        const sheet = {
+            name: 'Budget',
+            cells: [{ column: 1, row: 1, value: 120 }],
+            conditionalFormats: [
+                { range: 'B2:B9', rule: 'cellIs' as const, operator: 'greaterThan' as const, formulas: ['100'], style: { bold: true, fill: '#FDE2E2', color: '#B91C1C' } },
+                { range: 'C2:C9', rule: 'containsText' as const, text: 'late', style: { italic: true } },
+                { range: 'B2:B9', rule: 'top10' as const, rank: 3, bottom: true, style: { bold: true, fill: '#FDE2E2', color: '#B91C1C' } },
+                { range: 'D2:D9', rule: 'colorScale' as const, colors: ['#22C55E', '#EAB308', '#EF4444'] },
+                { range: 'E2:E9', rule: 'dataBar' as const, colors: ['#3B82F6'] },
+                { range: '$A$2:$A$9', rule: 'expression' as const, formulas: ['$B2>$C2'] }
+            ]
+        };
+
+        // Act
+        const files = parts(writeSpreadsheet({ sheets: [sheet] }));
+
+        // Assert
+        const xml = files.get('xl/worksheets/sheet1.xml') ?? '';
+        expect(xml).toContain('</sheetData><conditionalFormatting sqref="B2:B9"><cfRule type="cellIs" dxfId="0" priority="1" operator="greaterThan"><formula>100</formula></cfRule></conditionalFormatting>');
+        expect(xml).toContain('<cfRule type="containsText" dxfId="1" priority="2" operator="containsText" text="late"><formula>NOT(ISERROR(SEARCH(&quot;late&quot;,C2)))</formula></cfRule>');
+        expect(xml).toContain('<cfRule type="top10" dxfId="0" priority="3" rank="3" bottom="1"/>');
+        expect(xml).toContain('<colorScale><cfvo type="min"/><cfvo type="percentile" val="50"/><cfvo type="max"/><color rgb="FF22C55E"/><color rgb="FFEAB308"/><color rgb="FFEF4444"/></colorScale>');
+        expect(xml).toContain('<dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF3B82F6"/></dataBar>');
+        expect(xml).toContain('<conditionalFormatting sqref="A2:A9"><cfRule type="expression" dxfId="2" priority="6"><formula>$B2&gt;$C2</formula></cfRule>');
+        expect(files.get('xl/styles.xml')).toContain('<dxfs count="3"><dxf><font><b/><color rgb="FFB91C1C"/></font><fill><patternFill><bgColor rgb="FFFDE2E2"/></patternFill></fill></dxf><dxf><font><i/></font></dxf><dxf></dxf></dxfs>');
+    });
 });

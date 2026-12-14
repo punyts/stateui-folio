@@ -51,6 +51,11 @@ spreadsheet program writes it, without the `=`, and the workbook asks for a full
 (`FolioSheetStyle`) takes bold, italic, underline, strike, wrap, `align`, `valign`, `size` in points, `color` and
 `fill` as hex, a `numberFormat` code and `borderTop`, `borderRight`, `borderBottom` and `borderLeft` (`thin`, or `thick` written as a medium line); each distinct font, fill, border,
 number format and cell format is written once. Texts are inline strings, escaped.
+`conditionalFormats` (`FolioConditionalFormat`) lists rules in priority order, each with a `range` and a `rule`:
+`cellIs` with an `operator` and `formulas`, `expression`, `containsText`, `notContainsText`, `beginsWith`, `endsWith` with
+`text`, `containsBlanks`, `notContainsBlanks`, `containsErrors`, `notContainsErrors`, `duplicateValues`, `uniqueValues`,
+`top10` (`rank`, `bottom`), `aboveAverage` (`below`), `colorScale` and `dataBar` (`colors` as hex); a `style`
+(`FolioConditionalStyle`: bold, italic, underline, strike, `color`, `fill`) is written as a differential format.
 
 ```ts
 import { writeSpreadsheet } from '@punyts/stateui-folio';

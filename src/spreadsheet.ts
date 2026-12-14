@@ -37,6 +37,38 @@ export interface FolioSheetCell {
     style?: FolioSheetStyle;
 }
 
+/** The look a conditional format lays over a cell's own style: colours as six hex digits after `#` */
+export interface FolioConditionalStyle {
+    bold?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+    strike?: boolean;
+    color?: string;
+    fill?: string;
+}
+
+/**
+ * One conditional format of a sheet over a range (`B2:B9`), the first in the list winning. `cellIs` compares with one
+ * or two `formulas` by `operator`; `expression` holds where its formula (written for the range's first cell) is
+ * true; the text rules read `text`; `top10` takes `rank` and `bottom`, `aboveAverage` `below`; `colorScale` takes two or
+ * three `colors` from lowest to highest and `dataBar` one. Formulas are written as a spreadsheet program writes them,
+ * without the `=`
+ */
+export interface FolioConditionalFormat {
+    range: string;
+    rule:
+        | 'cellIs' | 'expression' | 'containsText' | 'notContainsText' | 'beginsWith' | 'endsWith' | 'containsBlanks' | 'notContainsBlanks'
+        | 'containsErrors' | 'notContainsErrors' | 'top10' | 'aboveAverage' | 'duplicateValues' | 'uniqueValues' | 'colorScale' | 'dataBar';
+    operator?: 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual' | 'equal' | 'notEqual' | 'between' | 'notBetween';
+    formulas?: readonly string[];
+    text?: string;
+    rank?: number;
+    bottom?: boolean;
+    below?: boolean;
+    colors?: readonly string[];
+    style?: FolioConditionalStyle;
+}
+
 /** One sheet of a workbook */
 export interface FolioSheet {
     /** The sheet's tab name; characters a tab name cannot hold are dropped, and it is cut to 31 */
@@ -48,6 +80,8 @@ export interface FolioSheet {
     heights?: Readonly<Record<number, number>>;
     /** Rows above and columns before the scrolling part */
     frozen?: { rows: number; columns: number };
+    /** The sheet's conditional formats in priority order */
+    conditionalFormats?: readonly FolioConditionalFormat[];
 }
 
 /** A workbook: its sheets in tab order, at least one, and the body font family every sheet uses */
@@ -81,6 +115,7 @@ class Styles {
     private readonly borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'];
     private readonly formats: string[] = [];
     private readonly xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+    private readonly dxfs: string[] = [];
     private readonly fontName: string;
 
     constructor(font: string | undefined) {
@@ -132,6 +167,18 @@ class Styles {
         return Styles.index(this.xfs, xf);
     }
 
+    /** The index of the differential format a conditional format lays over its cells */
+    differential(style: FolioConditionalStyle | undefined): number {
+        const color = argb(style?.color);
+        const fill = argb(style?.fill);
+        const font =
+            (style?.bold ? '<b/>' : '') + (style?.italic ? '<i/>' : '') + (style?.strike ? '<strike/>' : '') + (style?.underline ? '<u/>' : '') +
+            (color === undefined ? '' : `<color rgb="${color}"/>`);
+        const dxf =
+            '<dxf>' + (font === '' ? '' : `<font>${font}</font>`) + (fill === undefined ? '' : `<fill><patternFill><bgColor rgb="${fill}"/></patternFill></fill>`) + '</dxf>';
+        return Styles.index(this.dxfs, dxf);
+    }
+
     xml(): string {
         const formats = this.formats.map((code, index) => `<numFmt numFmtId="${164 + index}" formatCode="${escapeXml(code)}"/>`).join('');
         return (
@@ -143,6 +190,7 @@ class Styles {
             '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
             `<cellXfs count="${this.xfs.length}">${this.xfs.join('')}</cellXfs>` +
             '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+            (this.dxfs.length === 0 ? '' : `<dxfs count="${this.dxfs.length}">${this.dxfs.join('')}</dxfs>`) +
             '</styleSheet>'
         );
     }
@@ -160,6 +208,66 @@ function cellXml(cell: FolioSheetCell, style: number): string {
         return `<c${at} t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
     }
     return formula === '' ? `<c${at}/>` : `<c${at}>${formula}</c>`;
+}
+
+const TEXT_FORMULAS: Readonly<Record<string, (cell: string, text: string) => string>> = {
+    containsText: (cell, text) => `NOT(ISERROR(SEARCH(${text},${cell})))`,
+    notContainsText: (cell, text) => `ISERROR(SEARCH(${text},${cell}))`,
+    beginsWith: (cell, text) => `LEFT(${cell},LEN(${text}))=${text}`,
+    endsWith: (cell, text) => `RIGHT(${cell},LEN(${text}))=${text}`,
+    containsBlanks: (cell) => `LEN(TRIM(${cell}))=0`,
+    notContainsBlanks: (cell) => `LEN(TRIM(${cell}))>0`,
+    containsErrors: (cell) => `ISERROR(${cell})`,
+    notContainsErrors: (cell) => `NOT(ISERROR(${cell}))`
+};
+const TEXT_OPERATORS: Readonly<Record<string, string>> = { containsText: 'containsText', notContainsText: 'notContains', beginsWith: 'beginsWith', endsWith: 'endsWith' };
+
+/** A sheet's conditional formats as `conditionalFormatting` elements, each rule's priority its place in the list */
+function conditionalXml(formats: readonly FolioConditionalFormat[], styles: Styles): string {
+    return formats
+        .map((format, index) => {
+            const range = format.range.replace(/\$/g, '').toUpperCase();
+            if (!/^[A-Z]{1,3}\d{1,7}(?::[A-Z]{1,3}\d{1,7})?$/.test(range)) return '';
+            const priority = ` priority="${index + 1}"`;
+            const formula = (text: string): string => `<formula>${escapeXml(text)}</formula>`;
+            const colors = (format.colors ?? []).map(argb).filter((color): color is string => color !== undefined);
+            let rule: string;
+            if (format.rule === 'colorScale') {
+                if (colors.length < 2) return '';
+                const points = colors.length === 3 ? '<cfvo type="min"/><cfvo type="percentile" val="50"/><cfvo type="max"/>' : '<cfvo type="min"/><cfvo type="max"/>';
+                rule = `<cfRule type="colorScale"${priority}><colorScale>${points}${colors.slice(0, 3).map((color) => `<color rgb="${color}"/>`).join('')}</colorScale></cfRule>`;
+            } else if (format.rule === 'dataBar') {
+                if (colors.length < 1) return '';
+                rule = `<cfRule type="dataBar"${priority}><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="${colors[0] as string}"/></dataBar></cfRule>`;
+            } else {
+                const dxf = ` dxfId="${styles.differential(format.style)}"`;
+                const first = range.split(':')[0] as string;
+                const text = `"${(format.text ?? '').replace(/"/g, '""')}"`;
+                if (format.rule === 'cellIs') {
+                    const formulas = (format.formulas ?? []).slice(0, format.operator === 'between' || format.operator === 'notBetween' ? 2 : 1);
+                    if (formulas.length === 0 || format.operator === undefined) return '';
+                    rule = `<cfRule type="cellIs"${dxf}${priority} operator="${format.operator}">${formulas.map(formula).join('')}</cfRule>`;
+                } else if (format.rule === 'expression') {
+                    const written = format.formulas?.[0];
+                    if (written === undefined) return '';
+                    rule = `<cfRule type="expression"${dxf}${priority}>${formula(written)}</cfRule>`;
+                } else if (format.rule === 'top10') {
+                    rule = `<cfRule type="top10"${dxf}${priority} rank="${Math.max(1, Math.trunc(format.rank ?? 10))}"${format.bottom ? ' bottom="1"' : ''}/>`;
+                } else if (format.rule === 'aboveAverage') {
+                    rule = `<cfRule type="aboveAverage"${dxf}${priority}${format.below ? ' aboveAverage="0"' : ''}/>`;
+                } else if (format.rule === 'duplicateValues' || format.rule === 'uniqueValues') {
+                    rule = `<cfRule type="${format.rule}"${dxf}${priority}/>`;
+                } else {
+                    const write = TEXT_FORMULAS[format.rule];
+                    if (write === undefined) return '';
+                    const operator = TEXT_OPERATORS[format.rule];
+                    const attributes = operator === undefined ? '' : ` operator="${operator}" text="${escapeXml(format.text ?? '')}"`;
+                    rule = `<cfRule type="${format.rule}"${dxf}${priority}${attributes}>${formula(write(first, text))}</cfRule>`;
+                }
+            }
+            return `<conditionalFormatting sqref="${range}">${rule}</conditionalFormatting>`;
+        })
+        .join('');
 }
 
 function sheetXml(sheet: FolioSheet, styles: Styles): string {
@@ -202,6 +310,7 @@ function sheetXml(sheet: FolioSheet, styles: Styles): string {
         '<sheetFormatPr defaultRowHeight="15"/>' +
         (widths === '' ? '' : `<cols>${widths}</cols>`) +
         `<sheetData>${data}</sheetData>` +
+        conditionalXml(sheet.conditionalFormats ?? [], styles) +
         '</worksheet>'
     );
 }

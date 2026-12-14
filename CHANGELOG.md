@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **A sheet writes conditional formats.** `FolioSheet.conditionalFormats` takes rules (`cellIs`, `expression`, text,
+  blank, error, duplicate, `top10`, `aboveAverage`, `colorScale`, `dataBar`), each style written as a differential
+  format. Test: `src/spreadsheet.test.ts`.
 - **A workbook has several sheets.** Breaking: `writeSpreadsheet` takes a `FolioWorkbook` (`sheets` in tab order and
   the body `font`) and writes one tab each; a tab name another already has gets a number. Test: `src/spreadsheet.test.ts`
   "should write one tab per sheet in order …".
